@@ -1,1 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>城ドラメイト</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#151f31;--panel2:#1d2a40;--gold:#f4c65e;--muted:#9aa9bd;--line:#2b3a52;--red:#ff7777;--green:#7de0ae}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#17243a 0,#0b1220 48%);color:#f5f7fb;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+header{padding:22px 18px 14px;max-width:850px;margin:auto}h1{margin:0;color:var(--gold);font-size:27px;letter-spacing:.04em}header p{margin:6px 0 0;color:var(--muted);font-size:13px}
+main{max-width:850px;margin:auto;padding:0 14px 40px}.card{background:rgba(21,31,49,.96);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 8px 24px #0002}
+h2{font-size:17px;margin:0 0 13px}h3{font-size:15px;margin:0 0 6px}.muted{color:var(--muted);font-size:12px}.row{display:flex;gap:9px;flex-wrap:wrap}.row>*{flex:1;min-width:0}
+input,textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;background:#0e1726;color:#fff;padding:12px;font:inherit;margin:5px 0 10px}
+textarea{min-height:75px;resize:vertical}label{display:block;color:#cbd5e1;font-size:12px;margin-top:5px}
+button{border:0;border-radius:10px;background:var(--gold);color:#1b2432;padding:12px 15px;font-weight:750;font-size:14px;cursor:pointer}
+button.secondary{background:var(--panel2);color:#eaf0f8;border:1px solid var(--line)}button.danger{background:#512b36;color:#ffdce1}button:disabled{opacity:.45}
+nav{display:flex;gap:7px;overflow:auto;padding:5px 0 12px}nav button{white-space:nowrap;padding:10px 13px}nav button.active{background:var(--gold);color:#1b2432}
+.hidden{display:none!important}.status{font-size:13px;padding:10px 12px;border-radius:10px;background:#202e43;color:#dbe7f7;margin:10px 0}.status.error{color:#ffd0d0;background:#482832}.status.ok{color:#baf5d5;background:#173c32}
+.item{border:1px solid var(--line);border-radius:12px;padding:13px;margin:9px 0;background:#101a2a}.itemtop{display:flex;justify-content:space-between;gap:10px;align-items:center}.tag{font-size:11px;color:#1b2432;background:var(--gold);border-radius:20px;padding:4px 8px;font-weight:800}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#0e1726;border-radius:11px;padding:12px;text-align:center}.stat b{display:block;font-size:21px;color:var(--gold)}.stat span{font-size:11px;color:var(--muted)}
+small{color:var(--muted)}footer{text-align:center;color:#718096;font-size:11px;padding:20px}
+</style>
+</head>
+<body>
+<header><h1>城ドラメイト</h1><p>城ドラプレイヤーのための対戦募集・交流サービス</p></header>
+<main>
+<section id="auth" class="card">
+<h2>プレイヤーログイン</h2>
+<div class="row"><div><label>メールアドレス</label><input id="email" type="email" placeholder="メールアドレス"></div><div><label>パスワード</label><input id="password" type="password" placeholder="6文字以上"></div></div>
+<div class="row"><button id="loginBtn">ログイン</button><button id="signupBtn" class="secondary">新規登録</button></div>
+<div id="authMsg" class="status">新規登録後、確認メールが届いた場合はメール内のリンクを開いてね。</div>
+</section>
 
+<section id="app" class="hidden">
+<div class="card">
+<div class="itemtop"><div><h2 id="welcome">プレイヤー</h2><small id="userEmail"></small></div><button id="logoutBtn" class="secondary">ログアウト</button></div>
+<div class="stats"><div class="stat"><b id="rating">1500</b><span>レート</span></div><div class="stat"><b id="wins">0</b><span>勝利</span></div><div class="stat"><b id="losses">0</b><span>敗北</span></div></div>
+</div>
+<nav>
+<button class="active" data-tab="recruit">対戦募集</button>
+<button data-tab="profile">プロフィール</button>
+</nav>
+<section id="tab-recruit">
+<div class="card">
+<h2>対戦相手を募集する</h2>
+<label>対戦形式</label><select id="mode"><option value="rating">レーティング対戦</option><option value="free">フリー対戦</option><option value="league">リーグ戦</option><option value="tournament">トーナメント</option></select>
+<label>募集タイトル</label><input id="reqTitle" maxlength="60" placeholder="例：通常対戦お願いします！">
+<label>ルール・ひとこと</label><textarea id="reqDesc" maxlength="500" placeholder="希望ルールや部屋番号の連絡など"></textarea>
+<button id="postBtn">募集を投稿する</button>
+<div id="postMsg" class="status hidden"></div>
+</div>
+<div class="card"><div class="itemtop"><h2>募集中の対戦</h2><button id="refreshBtn" class="secondary">更新</button></div>
+<div id="requests"><p class="muted">読み込み中...</p></div>
+</div>
+</section>
+<section id="tab-profile" class="hidden">
+<div class="card"><h2>プロフィール編集</h2>
+<label>プレイヤー名</label><input id="displayName" maxlength="30" placeholder="プレイヤー名">
+<div class="row"><div><label>城レベル</label><input id="castleLevel" type="number" min="1" max="999" placeholder="例：50"></div><div><label>好きなキャラ（カンマ区切り）</label><input id="favorites" placeholder="例：ゴブリン,ミノタウロス"></div></div>
+<label>自己紹介</label><textarea id="bio" maxlength="300" placeholder="よろしくお願いします！"></textarea>
+<button id="saveProfileBtn">プロフィールを保存</button><div id="profileMsg" class="status hidden"></div>
+</div>
+</section>
+</section>
+<footer>城ドラメイト β版 / 対戦はゲーム内で行い、募集・連絡・結果管理を本サービスで行います。</footer>
+</main>
+<script>
+const SUPABASE_URL = "https://bdqohwhuhyzglxsxjqwl.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_SDvl1IEELMOW4ZMNaCfs7w_1IBkcaXD";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let currentUser = null;
+const $ = id => document.getElementById(id);
+const modeNames = {rating:"レーティング対戦",free:"フリー対戦",league:"リーグ戦",tournament:"トーナメント"};
+function message(id,text,type=""){const el=$(id);el.textContent=text;el.className="status "+type;el.classList.remove("hidden")}
+function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function showSession(session){
+ currentUser=session?.user||null;
+ $("auth").classList.toggle("hidden",!!currentUser);
+ $("app").classList.toggle("hidden",!currentUser);
+ if(currentUser){$("userEmail").textContent=currentUser.email||"";await loadProfile();await loadRequests()}
+}
+async function loadProfile(){
+ const {data,error}=await db.from("profiles").select("*").eq("id",currentUser.id).maybeSingle();
+ if(error){console.error(error);return}
+ if(!data)return;
+ $("welcome").textContent=data.display_name||"プレイヤー";
+ $("rating").textContent=data.rating??1500;$("wins").textContent=data.wins??0;$("losses").textContent=data.losses??0;
+ $("displayName").value=data.display_name||"";$("castleLevel").value=data.castle_level||"";
+ $("favorites").value=(data.favorite_characters||[]).join(",");$("bio").value=data.bio||"";
+}
+async function loadRequests(){
+ $("requests").innerHTML='<p class="muted">読み込み中...</p>';
+ const {data,error}=await db.from("match_requests").select("id,user_id,mode,title,description,status,created_at,profiles(display_name,castle_level,rating)").eq("status","open").order("created_at",{ascending:false}).limit(50);
+ if(error){$("requests").innerHTML='<p class="muted">募集を読み込めませんでした：'+escapeHTML(error.message)+'</p>';return}
+ if(!data?.length){$("requests").innerHTML='<p class="muted">まだ募集はありません。最初の募集を投稿しよう！</p>';return}
+ $("requests").innerHTML=data.map(r=>`<article class="item"><div class="itemtop"><span class="tag">${modeNames[r.mode]||r.mode}</span><small>${new Date(r.created_at).toLocaleString("ja-JP")}</small></div><h3>${escapeHTML(r.title)}</h3><p>${escapeHTML(r.description||"")}</p><small>${escapeHTML(r.profiles?.display_name||"プレイヤー")} ・ 城Lv.${escapeHTML(r.profiles?.castle_level??"未設定")} ・ R${escapeHTML(r.profiles?.rating??1500)}</small>${r.user_id===currentUser.id?'<div style="margin-top:10px"><button class="danger" data-cancel="'+r.id+'">募集を取り消す</button></div>':""}</article>`).join("");
+ document.querySelectorAll("[data-cancel]").forEach(btn=>btn.addEventListener("click",()=>cancelRequest(btn.dataset.cancel)));
+}
+async function cancelRequest(id){
+ const {error}=await db.from("match_requests").update({status:"cancelled"}).eq("id",id).eq("user_id",currentUser.id);
+ if(error){alert("取り消せませんでした："+error.message);return}await loadRequests();
+}
+$("loginBtn").onclick=async()=>{
+ const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+ if(error){message("authMsg",error.message,"error");return}await showSession(data.session);
+};
+$("signupBtn").onclick=async()=>{
+ const email=$("email").value.trim(),password=$("password").value;
+ if(!email||password.length<6){message("authMsg","メールアドレスと6文字以上のパスワードを入力してね。","error");return}
+ const {data,error}=await db.auth.signUp({email,password,options:{data:{display_name:"プレイヤー"}}});
+ if(error){message("authMsg",error.message,"error");return}
+ if(data.session){await showSession(data.session);message("authMsg","登録できました！","ok")}
+ else message("authMsg","登録メールを送信したよ。メール内の確認リンクを開いてからログインしてね。","ok");
+};
+$("logoutBtn").onclick=async()=>{await db.auth.signOut();await showSession(null)};
+$("postBtn").onclick=async()=>{
+ const title=$("reqTitle").value.trim();if(!title){message("postMsg","募集タイトルを入力してね。","error");return}
+ $("postBtn").disabled=true;
+ const {error}=await db.from("match_requests").insert({user_id:currentUser.id,mode:$("mode").value,title,description:$("reqDesc").value.trim()});
+ $("postBtn").disabled=false;
+ if(error){message("postMsg","投稿できませんでした："+error.message,"error");return}
+ $("reqTitle").value="";$("reqDesc").value="";message("postMsg","募集を投稿したよ！","ok");await loadRequests();
+};
+$("saveProfileBtn").onclick=async()=>{
+ const name=$("displayName").value.trim()||"プレイヤー";
+ const level=Math.max(1,Math.min(999,Number($("castleLevel").value)||1));
+ const favorites=$("favorites").value.split(",").map(x=>x.trim()).filter(Boolean);
+ const {error}=await db.from("profiles").update({display_name:name,castle_level:level,favorite_characters:favorites,bio:$("bio").value.trim()}).eq("id",currentUser.id);
+ if(error){message("profileMsg","保存できませんでした："+error.message,"error");return}
+ message("profileMsg","プロフィールを保存したよ！","ok");await loadProfile();
+};
+$("refreshBtn").onclick=loadRequests;
+document.querySelectorAll("nav button").forEach(btn=>btn.onclick=()=>{
+ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b===btn));
+ $("tab-recruit").classList.toggle("hidden",btn.dataset.tab!=="recruit");
+ $("tab-profile").classList.toggle("hidden",btn.dataset.tab!=="profile");
+});
+db.auth.getSession().then(({data})=>showSession(data.session));
+db.auth.onAuthStateChange((_event,session)=>{if(session?.user?.id!==currentUser?.id)showSession(session)});
+</script>
+</body>
+</html>
